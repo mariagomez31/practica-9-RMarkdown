@@ -1,0 +1,120 @@
+---
+title: "Ejercicio 3: Análisis estadístico del conjunto de datos iris"
+author: "María Gómez Gómez"
+date: "2026-12-26"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+  echo = TRUE,
+  warning = FALSE,
+  message = FALSE,
+  fig.width = 7,
+  fig.height = 5
+)
+library(moments)
+```
+
+## 1. Carga y comprobación de datos
+Cargamos el conjunto de datos `iris` incluido en el paquete `datasets`.
+
+```{r carga}
+data(iris, package = "datasets")
+names(iris)
+head(iris)
+str(iris)
+```
+
+## 2. Análisis de variables cualitativas (`Species`)
+
+```{r frec_cuali}
+frecuencias_species <- table(iris$Species)
+tabla_species <- rbind(frecuencias_species, prop.table(frecuencias_species), 100 * prop.table(frecuencias_species))
+rownames(tabla_species) <- c("Frec. abs.", "Frec. rel.", "Porcentaje")
+tabla_species
+
+barplot(frecuencias_species, main = "Gráfico de barras: flores por especie",
+        xlab = "Especie", ylab = "Cantidad", col = c("cyan", "blue", "darkblue"))
+pie(frecuencias_species, main = "Diagrama de sectores: flores por especie",
+    col = c("cyan", "blue", "darkblue"))
+```
+
+## 3. Análisis de variables cuantitativas
+
+```{r cuanti}
+vars_iris <- c("Sepal.Length", "Sepal.Width", "Petal.Length", "Petal.Width")
+for (v in vars_iris) {
+  x <- iris[[v]]
+  cat("\n---", v, "---\n")
+  h <- hist(x, plot = FALSE)
+  tam <- h$breaks[2] - h$breaks[1]
+  t_int <- rbind(h$counts, h$density * tam, 100 * h$density * tam)
+  rownames(t_int) <- c("Frec. abs.", "Frec. rel.", "Porcentaje")
+  print(t_int)
+  
+  print(c(
+    media = mean(x, na.rm = TRUE),
+    mediana = median(x, na.rm = TRUE),
+    varianza = var(x, na.rm = TRUE),
+    sd = sd(x, na.rm = TRUE),
+    IQR = IQR(x, na.rm = TRUE),
+    CV = 100 * sd(x, na.rm = TRUE) / abs(mean(x, na.rm = TRUE)),
+    asimetria = skewness(x, na.rm = TRUE),
+    curtosis = kurtosis(x, na.rm = TRUE)
+  ))
+  print(summary(x))
+  print(fivenum(x, na.rm = TRUE))
+}
+```
+
+### Gráficos de variables cuantitativas
+
+```{r graf_cuanti}
+for (v in vars_iris) {
+  hist(iris[[v]], main = paste("Histograma:", v), xlab = v, ylab = "Frecuencia", col = "gray")
+  boxplot(iris[[v]], main = paste("Diagrama de caja:", v), ylab = v, col = "orange")
+}
+```
+
+## 4. Análisis bivariante
+
+### 4.1. `Species` y `Sepal.Length` categorizada por la mediana
+```{r biv1}
+mediana_sep <- median(iris$Sepal.Length, na.rm = TRUE)
+iris$Sepal_cat <- ifelse(iris$Sepal.Length <= mediana_sep, "Baja (<= mediana)", "Alta (> mediana)")
+
+tabla_biv_iris <- table(iris$Sepal_cat, iris$Species)
+tabla_biv_iris
+100 * prop.table(tabla_biv_iris)
+
+barplot(tabla_biv_iris, main = "Longitud del sépalo (categorizada) por especie",
+        xlab = "Especie", ylab = "Frecuencia",
+        col = c("lightblue", "darkblue"), beside = TRUE, legend = TRUE)
+```
+
+### 4.2. `Species` y `Petal.Length`
+```{r biv2}
+aggregate(Petal.Length ~ Species, data = iris, FUN = summary)
+
+boxplot(Petal.Length ~ Species, data = iris,
+        main = "Longitud del pétalo según la especie",
+        xlab = "Especie", ylab = "Longitud del pétalo (cm)",
+        col = c("red", "orange", "brown"))
+```
+
+### 4.3. `Petal.Length` y `Petal.Width` (Regresión lineal)
+```{r biv3}
+modelo_iris <- lm(Petal.Width ~ Petal.Length, data = iris)
+summary(modelo_iris)
+
+plot(iris$Petal.Length, iris$Petal.Width,
+     main = "Relación entre longitud y anchura del pétalo",
+     xlab = "Longitud del pétalo (cm)", ylab = "Anchura del pétalo (cm)")
+abline(modelo_iris, col = "red", lwd = 2)
+```
+
+**Interpretación:** existe una relación lineal positiva muy fuerte entre la longitud y la anchura del pétalo (pendiente positiva y $R^2$ muy alto).

@@ -1,0 +1,140 @@
+---
+title: "Ejercicio 2: Análisis estadístico de Datos_perros.csv"
+author: "María Gómez Gómez"
+date: "2026-12-26"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+  echo = TRUE,
+  warning = FALSE,
+  message = FALSE,
+  fig.width = 7,
+  fig.height = 5
+)
+library(moments)
+```
+
+## 1. Carga y comprobación de datos
+Cargamos `Datos_perros.csv` y comprobamos que contiene las variables esperadas (`raza`, `esteril`, `leish`, `hematopre`, `hematopost`, entre otras).
+
+```{r carga}
+datos_perros <- read.csv("Data/Datos_perros.csv", fileEncoding = "UTF-8-BOM")
+names(datos_perros)
+head(datos_perros)
+str(datos_perros)
+```
+
+## 2. Análisis de variables cualitativas
+
+```{r frec_cuali}
+vars_cuali <- c("raza", "habitat", "esteril", "leish")
+for (v in vars_cuali) {
+  cat("\n---", v, "---\n")
+  f <- table(datos_perros[[v]])
+  tabla <- rbind(f, prop.table(f), 100 * prop.table(f))
+  rownames(tabla) <- c("Frec. abs.", "Frec. rel.", "Porcentaje")
+  print(tabla)
+}
+```
+
+### Gráficos de variables cualitativas
+
+```{r graf_cuali}
+barplot(table(datos_perros$raza), main = "Gráfico de barras: perros por raza",
+        xlab = "Raza", ylab = "Cantidad", col = c("cyan", "blue", "darkblue", "lightblue"))
+pie(table(datos_perros$raza), main = "Diagrama de sectores: perros por raza",
+    col = c("cyan", "blue", "darkblue", "lightblue"))
+
+barplot(table(datos_perros$habitat), main = "Gráfico de barras: hábitat",
+        xlab = "Hábitat", ylab = "Cantidad", col = c("red", "orange"))
+pie(table(datos_perros$habitat), main = "Diagrama de sectores: hábitat",
+    col = c("red", "orange"))
+
+barplot(table(datos_perros$esteril), main = "Gráfico de barras: esterilización",
+        xlab = "Estéril", ylab = "Cantidad", col = c("lightblue", "darkblue"))
+pie(table(datos_perros$esteril), main = "Diagrama de sectores: esterilización",
+    col = c("lightblue", "darkblue"))
+
+barplot(table(datos_perros$leish), main = "Gráfico de barras: leishmaniasis",
+        xlab = "Leish", ylab = "Cantidad", col = c("orange", "brown"))
+pie(table(datos_perros$leish), main = "Diagrama de sectores: leishmaniasis",
+    col = c("orange", "brown"))
+```
+
+## 3. Análisis de variables cuantitativas
+
+```{r cuanti}
+vars_cuanti <- c("peso", "hematopre", "grasa", "hematopost")
+for (v in vars_cuanti) {
+  x <- datos_perros[[v]]
+  cat("\n---", v, "---\n")
+  h <- hist(x, plot = FALSE)
+  tam <- h$breaks[2] - h$breaks[1]
+  t_int <- rbind(h$counts, h$density * tam, 100 * h$density * tam)
+  rownames(t_int) <- c("Frec. abs.", "Frec. rel.", "Porcentaje")
+  print(t_int)
+  
+  print(c(
+    media = mean(x, na.rm = TRUE),
+    mediana = median(x, na.rm = TRUE),
+    varianza = var(x, na.rm = TRUE),
+    sd = sd(x, na.rm = TRUE),
+    IQR = IQR(x, na.rm = TRUE),
+    CV = 100 * sd(x, na.rm = TRUE) / abs(mean(x, na.rm = TRUE)),
+    asimetria = skewness(x, na.rm = TRUE),
+    curtosis = kurtosis(x, na.rm = TRUE)
+  ))
+  print(summary(x))
+  print(fivenum(x, na.rm = TRUE))
+}
+```
+
+### Gráficos de variables cuantitativas
+
+```{r graf_cuanti}
+for (v in vars_cuanti) {
+  hist(datos_perros[[v]], main = paste("Histograma:", v), xlab = v, ylab = "Frecuencia", col = "gray")
+  boxplot(datos_perros[[v]], main = paste("Diagrama de caja:", v), ylab = v, col = "orange")
+}
+```
+
+## 4. Análisis bivariante
+
+### 4.1. `raza` y `leish`
+```{r biv1}
+tabla_biv_perros <- table(datos_perros$leish, datos_perros$raza)
+tabla_biv_perros
+100 * prop.table(tabla_biv_perros)
+
+barplot(tabla_biv_perros, main = "Leishmaniasis por raza",
+        xlab = "Raza", ylab = "Frecuencia",
+        col = c("orange", "brown"), beside = TRUE, legend = TRUE)
+```
+
+### 4.2. `esteril` y `hematopost`
+```{r biv2}
+aggregate(hematopost ~ esteril, data = datos_perros, FUN = summary)
+
+boxplot(hematopost ~ esteril, data = datos_perros,
+        main = "Hematocrito post según esterilización",
+        xlab = "Estéril", ylab = "Hematocrito post",
+        col = c("lightblue", "darkblue"))
+```
+
+### 4.3. `hematopre` y `hematopost` (Regresión lineal)
+```{r biv3}
+modelo_perros <- lm(hematopost ~ hematopre, data = datos_perros)
+summary(modelo_perros)
+
+plot(datos_perros$hematopre, datos_perros$hematopost,
+     main = "Relación entre hematocrito pre y post",
+     xlab = "Hematocrito pre", ylab = "Hematocrito post")
+abline(modelo_perros, col = "red", lwd = 2)
+```
+
+**Interpretación:** existe una relación lineal positiva fuerte entre `hematopre` y `hematopost`, con una pendiente positiva y un $R^2$ alto.

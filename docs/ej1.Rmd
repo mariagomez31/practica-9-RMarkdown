@@ -1,0 +1,149 @@
+---
+title: "Ejercicio 1: Análisis estadístico de Datos_estudiantes.csv"
+author: "María Gómez Gómez"
+date: "2026-12-26"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+  echo = TRUE,
+  warning = FALSE,
+  message = FALSE,
+  fig.width = 7,
+  fig.height = 5
+)
+library(moments)
+```
+
+## 1. Carga y comprobación de datos
+Cargamos el fichero `Datos_estudiantes.csv` desde la carpeta `Data/` y comprobamos su estructura con `names()`, `head()` y `str()`.
+
+```{r carga}
+datos <- read.csv("Data/Datos_estudiantes.csv", fileEncoding = "UTF-8-BOM")
+names(datos)
+head(datos)
+str(datos)
+```
+
+## 2. Análisis de variables cualitativas
+Calculamos las frecuencias absolutas, relativas y porcentajes para las variables cualitativas (`curso`, `metodo_estudio`, `dispositivo_principal`, `edad`, `genero`).
+
+```{r frec_cuali}
+vars_cuali <- c("curso", "metodo_estudio", "dispositivo_principal", "edad", "genero")
+for (v in vars_cuali) {
+  cat("\n### Variable:", v, "\n")
+  f <- table(datos[[v]])
+  tabla <- rbind(f, prop.table(f), 100 * prop.table(f))
+  rownames(tabla) <- c("Frec. abs.", "Frec. rel.", "Porcentaje")
+  print(tabla)
+}
+```
+
+### Gráficos de variables cualitativas
+Representamos cada variable con un gráfico de barras y un diagrama de sectores.
+
+```{r graf_cuali}
+barplot(table(datos$curso), main = "Gráfico de barras: estudiantes por curso",
+        xlab = "Curso", ylab = "Cantidad", col = c("cyan", "blue", "darkblue", "lightblue"))
+pie(table(datos$curso), main = "Diagrama de sectores: estudiantes por curso",
+    col = c("cyan", "blue", "darkblue", "lightblue"))
+
+barplot(table(datos$metodo_estudio), main = "Gráfico de barras: método de estudio",
+        xlab = "Método de estudio", ylab = "Cantidad", col = c("red", "orange", "yellow", "brown"))
+pie(table(datos$metodo_estudio), main = "Diagrama de sectores: método de estudio",
+    col = c("red", "orange", "yellow", "brown"))
+
+barplot(table(datos$dispositivo_principal), main = "Gráfico de barras: dispositivo principal",
+        xlab = "Dispositivo principal", ylab = "Cantidad", col = c("cyan", "blue", "darkblue", "lightblue"))
+pie(table(datos$dispositivo_principal), main = "Diagrama de sectores: dispositivo principal",
+    col = c("cyan", "blue", "darkblue", "lightblue"))
+
+barplot(table(datos$genero), main = "Gráfico de barras: género del estudiante",
+        xlab = "Género", ylab = "Cantidad", col = c("red", "orange", "yellow", "brown"))
+pie(table(datos$genero), main = "Diagrama de sectores: género del estudiante",
+    col = c("red", "orange", "yellow", "brown"))
+
+barplot(table(datos$edad), main = "Gráfico de barras: edad del estudiante",
+        xlab = "Edad", ylab = "Cantidad", col = c("cyan", "blue", "darkblue", "lightblue"))
+pie(table(datos$edad), main = "Diagrama de sectores: edad del estudiante",
+    col = c("cyan", "blue", "darkblue", "lightblue"))
+```
+
+## 3. Análisis de variables cuantitativas
+Agrupamos en intervalos las variables numéricas y calculamos sus medidas descriptivas principales, comprobando que coinciden con `summary()` y `fivenum()`.
+
+```{r cuanti}
+vars_cuanti <- c("nota_media", "horas_estudio_semana", "asistencia_pct", "horas_sueno_noche", "horas_pantalla_dia")
+for (v in vars_cuanti) {
+  x <- datos[[v]]
+  cat("\n---", v, "---\n")
+  h <- hist(x, plot = FALSE)
+  tam <- h$breaks[2] - h$breaks[1]
+  t_int <- rbind(h$counts, h$density * tam, 100 * h$density * tam)
+  rownames(t_int) <- c("Frec. abs.", "Frec. rel.", "Porcentaje")
+  print(t_int)
+  
+  print(c(
+    media = mean(x, na.rm = TRUE),
+    mediana = median(x, na.rm = TRUE),
+    varianza = var(x, na.rm = TRUE),
+    sd = sd(x, na.rm = TRUE),
+    IQR = IQR(x, na.rm = TRUE),
+    CV = 100 * sd(x, na.rm = TRUE) / abs(mean(x, na.rm = TRUE)),
+    asimetria = skewness(x, na.rm = TRUE),
+    curtosis = kurtosis(x, na.rm = TRUE)
+  ))
+  print(summary(x))
+  print(fivenum(x, na.rm = TRUE))
+}
+```
+
+### Gráficos de variables cuantitativas
+
+```{r graf_cuanti}
+for (v in vars_cuanti) {
+  hist(datos[[v]], main = paste("Histograma:", v), xlab = v, ylab = "Frecuencia", col = "gray")
+  boxplot(datos[[v]], main = paste("Diagrama de caja:", v), ylab = v, col = "orange")
+}
+```
+
+## 4. Análisis bivariante
+
+### 4.1. `curso` y `metodo_estudio`
+```{r biv1}
+tabla_biv1 <- table(datos$metodo_estudio, datos$curso)
+tabla_biv1
+100 * prop.table(tabla_biv1)
+
+barplot(tabla_biv1, main = "Método de estudio por curso",
+        xlab = "Curso", ylab = "Frecuencia",
+        col = c("red", "orange", "brown", "cyan"),
+        beside = TRUE, legend = TRUE)
+```
+
+### 4.2. `metodo_estudio` y `nota_media`
+```{r biv2}
+aggregate(nota_media ~ metodo_estudio, data = datos, FUN = summary)
+
+boxplot(nota_media ~ metodo_estudio, data = datos,
+        main = "Nota media según el método de estudio",
+        xlab = "Método de estudio", ylab = "Nota media",
+        col = c("red", "orange", "brown", "cyan"))
+```
+
+### 4.3. `horas_estudio_semana` y `nota_media` (Regresión lineal)
+```{r biv3}
+modelo1 <- lm(nota_media ~ horas_estudio_semana, data = datos)
+summary(modelo1)
+
+plot(datos$horas_estudio_semana, datos$nota_media,
+     main = "Comparación de la nota media y las horas de estudio",
+     xlab = "Horas de estudio semanales", ylab = "Nota media")
+abline(modelo1, col = "red", lwd = 2)
+```
+
+**Interpretación:** existe una relación lineal positiva entre las horas de estudio semanales y la nota media, aunque no es muy fuerte; dedicar más horas aumenta la tendencia de la nota, pero no la garantiza por sí solo.
