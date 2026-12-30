@@ -10,7 +10,7 @@ El objetivo de esta práctica es aprender los fundamentos de R Markdown, creando
 - [x] **Ejercicio 4 (`index.md`)**: Página principal que enlaza a los tres cuadernos HTML generados.
 
 ### Enlace a la página web (GitHub Pages)
-https://mariagomez31.github.io/Practica_9_RMarkdown/
+[https://mariagomez31.github.io/Practica_9_RMarkdown/](https://mariagomez31.github.io/practica-9-RMarkdown/)
 
 ### Información sobre este repositorio
 ---------------
